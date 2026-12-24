@@ -669,7 +669,7 @@ def matches(text: str, phrase: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", haystack) is not None
 
 
-def canonical_url(url: str) -> str:
+def canonical_url(url: str, keep_fragment: bool = False) -> str:
     from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
     url = (url or "").strip()
@@ -682,7 +682,8 @@ def canonical_url(url: str) -> str:
     path = parts.path
     if path.endswith("/") and path != "/":
         path = path[:-1]
-    return urlunsplit((parts.scheme, parts.netloc, path, urlencode(query, doseq=True), ""))
+    fragment = parts.fragment if keep_fragment else ""
+    return urlunsplit((parts.scheme, parts.netloc, path, urlencode(query, doseq=True), fragment))
 
 
 def parse_date(entry: Any) -> datetime | None:
@@ -789,12 +790,25 @@ def entry_summary(entry: Any) -> str:
     return ""
 
 
-def entry_link(entry: Any) -> str:
+def entry_link(entry: Any, keep_fragment: bool = False) -> str:
     link = entry.get("link")
     if not link:
         links = entry.get("links") or [{}]
         link = links[0].get("href", "")
-    return canonical_url(str(link or ""))
+    return canonical_url(str(link or ""), keep_fragment)
+
+
+def pages_with_anchors(entries: list[Any]) -> set[str]:
+    """The pages of a feed that hold several entries, told apart only by the fragment.
+
+    Changelogs often publish this way. The titles have to differ too: the same article
+    linked with `#comments` or a tracking fragment is not a second entry.
+    """
+    seen: dict[str, dict[str, str]] = {}
+    for entry in entries:
+        title = " ".join(fold(clean_html(str(entry.get("title", "")))).split())
+        seen.setdefault(entry_link(entry), {}).setdefault(entry_link(entry, True), title)
+    return {page for page, titles in seen.items() if len(set(titles.values())) > 1}
 
 
 def parse_feed(
@@ -811,6 +825,7 @@ def parse_feed(
     url_excludes = [str(word).casefold() for word in source.get("url_exclude", [])]
     items: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
+    anchored = pages_with_anchors(parsed.entries)
     for entry in parsed.entries:
         title = clean_html(str(entry.get("title", "")), limit=300)
         publisher = entry.get("source", {}).get("title")
@@ -821,6 +836,8 @@ def parse_feed(
         if not title:
             continue
         url = entry_link(entry)
+        if url in anchored:
+            url = entry_link(entry, keep_fragment=True)
         if not url or url in seen_urls:
             continue
         if any(fragment in url.casefold() for fragment in url_excludes):
@@ -1294,7 +1311,8 @@ def covered_urls(history: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]
     for episode in history:  # newest first
         for story in episode["stories"]:
             for article in story.get("articles") or []:
-                url = canonical_url(str(article.get("url") or ""))
+                # `parse_feed` left the fragment only where it tells entries apart.
+                url = canonical_url(str(article.get("url") or ""), keep_fragment=True)
                 previous = found.setdefault(url, []) if url else []
                 if url and episode["edition"] not in [entry["edition"] for entry in previous]:
                     previous.append({"edition": episode["edition"], "number": episode["number"]})
