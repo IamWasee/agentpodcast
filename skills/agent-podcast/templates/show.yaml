@@ -86,8 +86,12 @@ scoring:
   # Journalistic impact words: a story that has one scores higher.
   impact_words: ["billion", "layoffs", "lawsuit", "breach", "outage", "launch"]
   # Multipliers for stories that look like ads, guides or clickbait.
+  # Each rule applies once per story. Keep a very low factor for words that only ads
+  # use: "deal" is also a peace deal.
   penalties:
-    - words: ["deal", "discount", "coupon", "best"]
+    - words: ["black friday", "cyber monday", "coupon"]
+      factor: 0.05
+    - words: ["deal", "discount", "discounts", "best"]
       factor: 0.2
     - words: ["guide", "walkthrough", "how to"]
       factor: 0.3
