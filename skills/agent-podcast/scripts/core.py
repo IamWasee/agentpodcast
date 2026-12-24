@@ -288,6 +288,12 @@ def _speaker_token(name: str) -> bool:
     )
 
 
+def _speaker_keys(name: str) -> set[str]:
+    """Match both the configured name and the capitalized label printed in the brief."""
+    name = unicodedata.normalize("NFC", name)
+    return {name.casefold(), unicodedata.normalize("NFC", name.upper()).casefold()}
+
+
 def validate_show(data: dict[str, Any]) -> dict[str, Any]:
     """Normalise show.yaml and fail with an actionable message."""
     show_raw = data.get("show")
@@ -365,9 +371,10 @@ def validate_show(data: dict[str, Any]) -> dict[str, Any]:
                 "followed by letters, combining marks, digits, `-` or `_` "
                 f"(it becomes the script label), got {name!r}"
             )
-        if name.casefold() in seen_names:
-            raise ConfigError(f"{where}.name: duplicate host name {name!r}")
-        seen_names.add(name.casefold())
+        keys = _speaker_keys(name)
+        if keys & seen_names:
+            raise ConfigError(f"{where}.name: duplicate host name or script label {name!r}")
+        seen_names.update(keys)
         voice = _as_str(_require(host, "voice", where), f"{where}.voice").strip()
         hosts.append(
             {
@@ -1727,7 +1734,7 @@ def parse_source_ids(body: str) -> tuple[list[int], list[str]]:
 
 def parse_script(text: str, hosts: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     meta, body = split_frontmatter(text)
-    speakers = {unicodedata.normalize("NFC", host["name"]).casefold(): host["name"] for host in hosts}
+    speakers = {key: host["name"] for host in hosts for key in _speaker_keys(host["name"])}
     sources_re = re.compile(r"^\[Sources:\s*(?P<body>.*?)\]\s*$", re.I)
     blocks: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
