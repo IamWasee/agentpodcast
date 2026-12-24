@@ -52,7 +52,7 @@ One to three hosts. Each one has:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `name` | one word | required | Becomes the script label (`JOSÉ:`, `小林:`). Use up to 24 characters, starting with a letter from any alphabet. Subsequent characters may be letters, combining marks, digits, `-` or `_`. Names must be unique after NFC normalization and case folding. |
+| `name` | one word | required | Becomes the script label (`JOSÉ:`, `小林:`). Use up to 24 characters, starting with a letter from any alphabet. Subsequent characters may be letters, combining marks, digits, `-` or `_`. Names and their capitalized script labels must be unique after NFC normalization and case folding (for example, Aydın and Aydin both produce AYDIN). |
 | `voice` | string | required | Provider voice: an Edge `ShortName` such as `en-GB-SoniaNeural`, an OpenAI or Gemini voice name, an ElevenLabs voice ID, or whatever your `command` expects. |
 | `rate` | string | `+0%` | Speaking rate, e.g. `-5%` or `+8%`. Edge uses it directly; OpenAI and ElevenLabs get it as speed. |
 | `pitch` | string | `+0Hz` | Edge only, e.g. `-12Hz`. |

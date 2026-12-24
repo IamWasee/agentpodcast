@@ -63,6 +63,24 @@ def test_unicode_host_labels_preserve_configured_names():
     assert not core.validate_script(text, show, sources_map())["errors"]
 
 
+def test_dotless_i_host_accepts_name_and_label_from_brief():
+    show = make_show(hosts=[{"name": "Aydın", "voice": "v"}])
+    brief = core.render_brief(show, "2026-11-25", [])
+    example = next(line for line in brief.splitlines() if line.endswith(": First line."))
+    assert example == "AYDIN: First line."
+    for label in ("Aydın", example.partition(":")[0]):
+        text = script(f"## 01 · Hello\n{label}: Welcome.\n[Sources: 1]\n")
+        _, blocks = core.parse_script(text, show["hosts"])
+        assert blocks[0]["lines"] == [{"speaker": "Aydın", "text": "Welcome."}]
+        assert not core.validate_script(text, show, sources_map())["errors"]
+
+
+@pytest.mark.parametrize("names", [("Aydın", "Aydin"), ("Aydin", "Aydın")])
+def test_host_names_must_not_share_a_capitalized_label(names):
+    with pytest.raises(core.ConfigError, match="duplicate host name"):
+        make_show(hosts=[{"name": name, "voice": "v"} for name in names])
+
+
 def test_decomposed_script_label_matches_composed_host():
     show = make_show(hosts=[{"name": "José", "voice": "v"}])
     text = script("## 01 · Hello\nJOSE\u0301: Welcome.\n[Sources: 1]\n")

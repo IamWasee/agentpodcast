@@ -26,7 +26,7 @@ HOST: ...
 - `edition` is `YYYY-MM-DD` (or a plain label: letters, digits, `-`, `_`) and must match a directory in `data/`. If it is missing, the folder the script is in is used, so `data/<edition>/script.md` works without it.
 - `subtitle` is 2 to 6 words. It becomes `<show> #<n> · <subtitle>` and the ID3 title. Keep it under 60 characters.
 - A block starts with `## ` (two hashes). `###` starts an appendix and is ignored by the parser and the renderer.
-- A line is `<HOST NAME>: text`. The label is the host name in capitals, case-insensitive, one word.
+- A line is `<HOST NAME>: text`. Use the one-word capitalized label from the brief, or the configured host name; matching is case-insensitive.
 - Every block ends with `[Sources: 1, 4]`. The numbers are the story ids in `data/<edition>/brief.md`.
 - Ids are separated by commas or spaces, and a range covers every id in it: `[Sources: 2-4]` is 2, 3 and 4. A second `[Sources: ...]` line in the same block adds to the first.
 - A block that cites nothing, such as the opening or the closing, uses `[Sources: -]`.
