@@ -14,6 +14,7 @@ Notable changes to Agent Podcast. Versions follow [Semantic Versioning](https://
 ### Changed
 
 - Topics have no quota by default, so one topic can fill the whole episode. (#35)
+- The template pushes Black Friday, Cyber Monday and coupon stories much further down. Existing shows keep their own `show.yaml`.
 - The license and the skill name Asier Gallego Roca as author and maintainer.
 
 ### Fixed
