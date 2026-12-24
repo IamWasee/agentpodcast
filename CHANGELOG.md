@@ -24,6 +24,7 @@ Notable changes to Agent Podcast. Versions follow [Semantic Versioning](https://
 - Release candidates such as `v0.40.19-rc0` are skipped with `stable_only`, also when only the tag says so. (#33)
 - Edge TTS waits between retries, so a short drop no longer stops the render. (#34)
 - Google News publisher suffixes no longer make unrelated headlines look like the same story. (#47)
+- A penalty rule applies its factor once, however many of its words match a story, instead of once per matching word. (#64)
 
 ## [0.3.0] - 2026-11-28
 
