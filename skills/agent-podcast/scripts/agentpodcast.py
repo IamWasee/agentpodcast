@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import concurrent.futures
 import json
+import math
 import os
 import re
 import shutil
@@ -453,8 +454,12 @@ def command_collect(args: argparse.Namespace) -> int:
     if not sources and not projects:
         raise ConfigError("no enabled sources: add feeds to config/sources.yaml")
 
-    if args.target:
+    if args.target is not None:
+        if args.target < 1:
+            raise ConfigError("--target: must be at least 1")
         show["edition"]["target_stories"] = args.target
+    if args.hours is not None and (not math.isfinite(args.hours) or args.hours <= 0):
+        raise ConfigError("--hours: must be greater than 0")
     now = datetime.now(timezone.utc)
     edition = check_edition(args.date or now.astimezone().strftime("%Y-%m-%d"))
     window = edition_window(home, show, edition, now, args.hours)

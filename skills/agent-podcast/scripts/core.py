@@ -395,7 +395,11 @@ def validate_show(data: dict[str, Any]) -> dict[str, Any]:
             raise ConfigError(f"topics.{name}: must be a mapping")
         topics[str(name)] = {
             "weight": _as_float(cfg.get("weight"), f"topics.{name}.weight", 0.5),
-            "quota": _as_int(cfg.get("quota"), f"topics.{name}.quota", target_stories),
+            "quota": (
+                None
+                if cfg.get("quota") is None
+                else _as_int(cfg.get("quota"), f"topics.{name}.quota", target_stories)
+            ),
             "keywords": _as_words(cfg.get("keywords"), f"topics.{name}.keywords"),
         }
 
@@ -1143,7 +1147,9 @@ def select_stories(
         family = story_family(cluster, families)
         if per_source[source] >= max_per_source:
             continue
-        if per_topic[topic] >= int(topics.get(topic, {}).get("quota", target)):
+        topic_quota = topics.get(topic, {}).get("quota")
+        effective_quota = target if topic_quota is None else int(topic_quota)
+        if per_topic[topic] >= effective_quota:
             if quota_skips is not None:
                 quota_skips[topic] += 1
             continue

@@ -512,6 +512,38 @@ def test_no_quota_hint_when_target_is_reached():
     assert core.quota_hint(selected, show, skips) == ""
 
 
+def test_topic_without_quota_follows_target_override():
+    show = core.validate_show(
+        {
+            "show": {"title": "Test"},
+            "hosts": [{"name": "A", "voice": "v"}],
+            "edition": {"target_stories": 8, "max_per_source": 20},
+            "topics": {"news": {"weight": 1.0}},
+        }
+    )
+    show["edition"]["target_stories"] = 12
+    clusters = [
+        {"title": f"T{i}", "summary": "", "topic": "news", "source_name": f"S{i}", "score": 20.0 - i, "sources": []}
+        for i in range(15)
+    ]
+    skips = core.Counter()
+    selected = core.select_stories(clusters, show, skips)
+    assert len(selected) == 12
+    assert not skips
+
+
+def test_collect_rejects_nonpositive_target_and_hours(tmp_path):
+    import argparse
+    import agentpodcast as cli
+    from helpers import write_home
+
+    home = write_home(tmp_path)
+    for target, hours in [(0, None), (-2, None), (None, 0.0), (None, -5.0)]:
+        args = argparse.Namespace(home=str(home), target=target, hours=hours, date=None, force=False)
+        with pytest.raises(core.ConfigError):
+            cli.command_collect(args)
+
+
 def test_selection_respects_family_limit():
     show = make_show(
         edition={"target_stories": 3, "max_per_source": 3},
