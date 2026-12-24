@@ -918,10 +918,14 @@ def penalty_factor(text: str, scoring: dict[str, Any]) -> tuple[float, list[str]
     for rule in scoring.get("penalties", []):
         if not isinstance(rule, dict):
             continue
-        for word in rule.get("words", []):
-            if matches(text, str(word)):
-                factor *= float(rule.get("factor", 1.0))
-                hits.append(str(word))
+        matched = [
+            str(word) for word in rule.get("words", []) if matches(text, str(word))
+        ]
+        if matched:
+            # One factor per matching rule, however many of its words
+            # matched: the words are synonyms for the same penalty.
+            factor *= float(rule.get("factor", 1.0))
+            hits.extend(matched)
     return factor, sorted(set(hits))
 
 

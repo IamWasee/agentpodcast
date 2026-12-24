@@ -390,6 +390,21 @@ def test_keywords_and_penalties_change_the_score():
     assert penalised["score"] < boosted["score"]
 
 
+def test_penalty_rule_applies_once_however_many_words_match():
+    scoring = {
+        "penalties": [
+            {"words": ["deal", "discount", "coupon", "best"], "factor": 0.2},
+            {"words": ["sponsored"], "factor": 0.5},
+        ]
+    }
+    factor, hits = core.penalty_factor(
+        "Best deal: discount on a sponsored X", scoring
+    )
+    # Each matching rule multiplies once, not once per matching word.
+    assert factor == pytest.approx(0.2 * 0.5)
+    assert hits == ["best", "deal", "discount", "sponsored"]
+
+
 def test_cluster_merges_similar_titles_across_sources():
     show = make_show()
     now = datetime.now(timezone.utc)
