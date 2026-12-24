@@ -288,6 +288,31 @@ def _speaker_token(name: str) -> bool:
     )
 
 
+# `HOST: text`, also as a list item, with a space before the colon (usual in French) or with
+# a full-width colon (Chinese and Japanese).
+SPEAKER_LINE_RE = re.compile(
+    r"(?:(?:[-*+•]|\d{1,3}[.)])\s+)?(?P<label>[^:：]*)[:：](?P<speech>.*)"
+)
+
+
+def _speaker_line(line: str, speakers: dict[str, str]) -> tuple[str, str] | None:
+    """(host, speech) for a line that starts with the label of a host and says something."""
+    match = SPEAKER_LINE_RE.match(line)
+    if not match:
+        return None
+    label = unicodedata.normalize("NFC", match["label"].strip())
+    speech = match["speech"].strip()
+    host = speakers.get(label.casefold())
+    if host is None:  # in bold or italics; not tried first, because a name can end in `_`
+        opening = label[: len(label) - len(label.lstrip("*_"))]
+        label = label[len(opening) :]
+        for candidate in (label, label.removesuffix(opening[::-1]).rstrip()):
+            host = host or speakers.get(candidate.casefold())
+        if host and opening and speech.startswith(opening[::-1]):  # `**HOST:** text`
+            speech = speech[len(opening) :].lstrip()
+    return (host, speech) if host and speech else None
+
+
 def _speaker_keys(name: str) -> set[str]:
     """Match both the configured name and the capitalized label printed in the brief."""
     name = unicodedata.normalize("NFC", name)
@@ -1810,13 +1835,10 @@ def parse_script(text: str, hosts: list[dict[str, Any]]) -> tuple[dict[str, Any]
                 "lines": [],
                 "sources": [],
                 "no_sources": False,
-                "raw": [],
             }
             blocks.append(current)
             continue
         if current is None:
-            continue
-        if line.startswith("#") or line.startswith(">"):
             continue
         sources_match = sources_re.match(line)
         if sources_match:
@@ -1829,16 +1851,16 @@ def parse_script(text: str, hosts: list[dict[str, Any]]) -> tuple[dict[str, Any]
                 current["sources"] += [number for number in ids if number not in current["sources"]]
                 current.setdefault("bad_sources", []).extend(bad)
             continue
-        current["raw"].append(line)
-        label, separator, speech = line.partition(":")
-        if not separator or not speech:
+        spoken = _speaker_line(line, speakers)
+        if spoken:
+            current["lines"].append({"speaker": spoken[0], "text": spoken[1]})
             continue
+        label, _, speech = line.partition(":")
         label = unicodedata.normalize("NFC", label)
-        canonical = speakers.get(label.casefold())
-        if canonical is not None:
-            current["lines"].append({"speaker": canonical, "text": speech.strip()})
-        elif speech[0].isspace() and _speaker_token(label):
+        if speech[:1].isspace() and _speaker_token(label):
             current.setdefault("unknown", []).append(label)
+        elif any(char.isalnum() for char in line):  # not a rule such as `---`
+            current.setdefault("unspoken", []).append(line)
     return meta, blocks
 
 
@@ -2036,6 +2058,12 @@ def validate_script(
             errors.append(
                 f"block {index} ({label}): unknown speaker label(s): "
                 + ", ".join(sorted(set(block["unknown"])))
+            )
+        if block.get("unspoken"):
+            errors.append(
+                f"block {index} ({label}): line(s) that would not be spoken: "
+                + ", ".join(f"`{shorten(line, 60)}`" for line in block["unspoken"])
+                + "; write each as `HOST: text`, or join it to the line it belongs to"
             )
         last_speaker: str | None = None
         run_length = 0
