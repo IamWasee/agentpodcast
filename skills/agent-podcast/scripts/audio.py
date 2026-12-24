@@ -362,26 +362,36 @@ def synth_http(
 
 def silence(duration_ms: int, out_wav: Path) -> None:
     ffmpeg = require("ffmpeg")
-    run(
-        [
-            ffmpeg,
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "anullsrc=r=24000:cl=mono",
-            "-t",
-            f"{duration_ms / 1000:.3f}",
-            "-c:a",
-            "pcm_s16le",
-            str(out_wav),
-        ]
-    )
+    tmp = out_wav.with_name(f".{out_wav.stem}.tmp{out_wav.suffix}")
+    try:
+        run(
+            [
+                ffmpeg,
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=r=24000:cl=mono",
+                "-t",
+                f"{duration_ms / 1000:.3f}",
+                "-c:a",
+                "pcm_s16le",
+                str(tmp),
+            ]
+        )
+        tmp.replace(out_wav)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def to_wav(source: Path, target: Path) -> None:
     ffmpeg = require("ffmpeg")
-    run([ffmpeg, "-y", "-i", str(source), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(target)])
+    tmp = target.with_name(f".{target.stem}.tmp{target.suffix}")
+    try:
+        run([ffmpeg, "-y", "-i", str(source), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)])
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def tag_mp3(mp3: Path, title: str, artist: str, album: str, track: int, date: str) -> None:

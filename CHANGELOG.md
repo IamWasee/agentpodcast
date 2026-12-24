@@ -26,6 +26,8 @@ Notable changes to Agent Podcast. Versions follow [Semantic Versioning](https://
 - Edge TTS waits between retries, so a short drop no longer stops the render. (#34)
 - Google News publisher suffixes no longer make unrelated headlines look like the same story. (#47)
 - A penalty rule applies its factor once, however many of its words match a story, instead of once per matching word. (#64)
+- Topics without a quota follow `collect --target`, and a `--target` below 1 or an `--hours` of 0 or less is rejected. (#72)
+- An interrupted render no longer leaves a cut line in the cache for the next render to reuse. (#70)
 
 ## [0.3.0] - 2026-11-28
 
