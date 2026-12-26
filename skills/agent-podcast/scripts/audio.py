@@ -563,6 +563,9 @@ def render(
     out_path: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
+    if out_path is not None and out_path.suffix.lower() != ".mp3":
+        raise ConfigError("render --out must have a .mp3 extension")
+
     text = script_path.read_text(encoding=TEXT_ENCODING)
     meta, blocks = parse_script(text, show["hosts"])
     edition = script_edition(meta, script_path, home / DATA_DIR)

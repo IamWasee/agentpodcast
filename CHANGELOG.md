@@ -6,6 +6,8 @@ Notable changes to Agent Podcast. Versions follow [Semantic Versioning](https://
 
 ### Fixed
 
+- `render --out` rejects unsupported file extensions before synthesising speech. (#75)
+
 - `collect` uses the order in `sources.yaml` for repeated links and tied scores, so a slower feed no longer changes the selection. (#62)
 - Story filters now respect word boundaries in Cyrillic, Greek and Polish while still matching keywords alongside Chinese, Japanese, Korean and Thai text. (#65)
 
