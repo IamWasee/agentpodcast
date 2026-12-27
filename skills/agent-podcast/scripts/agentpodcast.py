@@ -861,7 +861,7 @@ def build_parser() -> argparse.ArgumentParser:
     render = subparsers.add_parser("render", help="synthesise and assemble the mp3")
     render.add_argument("script")
     render.add_argument("--home")
-    render.add_argument("--out")
+    render.add_argument("--out", help="output path (must end in .mp3)")
     render.add_argument("--dry-run", action="store_true", help="list segments without synthesising")
     render.set_defaults(func=command_render)
 

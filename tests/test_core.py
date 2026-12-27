@@ -1549,8 +1549,25 @@ def test_bad_frontmatter_is_a_clean_error(home, capsys):
     assert "frontmatter" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("name", ["episode.wav", "episode.m4a", "episode"])
+def test_render_rejects_non_mp3_output_before_synthesis(home, monkeypatch, capsys, name):
+    script_path = home / "data" / "2026-11-25" / "script.md"
+    script_path.write_text(
+        script("## 01 · Hello\nANA: Welcome.\nBO: Thanks.\n[Sources: 1]\n"), encoding="utf-8"
+    )
+    synthesis = Mock(side_effect=AssertionError("synthesis must not start"))
+    monkeypatch.setattr(audio, "synthesise", synthesis)
+    monkeypatch.setattr(audio, "silence", Mock())
+    target = home / name
+    assert agentpodcast.main(["render", str(script_path), "--out", str(target), "--home", str(home)]) == 2
+    assert ".mp3" in capsys.readouterr().err
+    synthesis.assert_not_called()
+    assert not target.exists()
+
+
 @needs_ffmpeg()
-def test_render_builds_an_mp3(tmp_path):
+@pytest.mark.parametrize("name", [None, "custom.MP3"])
+def test_render_builds_an_mp3(tmp_path, name):
     # A quote in the path must survive the ffmpeg concat list.
     home = write_home(tmp_path / "O'Brien")
     show = core.load_show(home)
@@ -1558,7 +1575,10 @@ def test_render_builds_an_mp3(tmp_path):
     script_path.write_text(
         script("## 01 · Hello\nANA: Welcome.\nBO: Thanks.\n[Sources: 1]\n"), encoding="utf-8"
     )
-    result = audio.render(home, show, script_path)
+    target = home / name if name else None
+    result = audio.render(home, show, script_path, target)
+    if target is not None:
+        assert Path(result["path"]) == target
     assert Path(result["path"]).exists()
     assert result["duration"] > 0
     assert core.load_ledger(home) == {"2026-11-25": 1}
