@@ -32,6 +32,10 @@ Set `audio.model` explicitly. Model names are provider-specific and get retired.
 
 `pitch` is Edge only. `rate` maps to OpenAI's and ElevenLabs' speed parameter; Gemini does not expose a speed control. Use the provider's own voice settings or style instructions when available.
 
+## The output format is not supported
+
+The final episode is an MP3. If you set `render --out`, use a path ending in `.mp3` (case-insensitive). Other extensions, or a missing extension, are rejected before speech synthesis starts.
+
 ## ffmpeg is missing
 
 `render` needs `ffmpeg` and `ffprobe`:
