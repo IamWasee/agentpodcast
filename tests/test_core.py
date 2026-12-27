@@ -1675,3 +1675,70 @@ def test_matches_keeps_cjk_substring_search():
 )
 def test_matches_keywords_next_to_unspaced_scripts(text, keyword):
     assert core.matches(text, keyword)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "**HOST:** Text.",
+        "**HOST**: Text.",
+        "_HOST:_ Text.",
+        "- HOST: Text.",
+        "* **HOST:** Text.",
+        "2. HOST: Text.",
+        "HOST : Text.",
+        "HOST\u00a0: Text.",
+        "HOST：Text.",
+        "HOST:Text.",
+    ],
+)
+def test_a_known_label_is_read_however_it_is_written(line):
+    show = make_show(hosts=[{"name": "Host", "voice": "v"}])
+    text = script(f"## 01 · Hello\nHOST: First.\n{line}\n[Sources: 1]\n")
+    report = core.validate_script(text, show, sources_map())
+    assert report["blocks"][0]["lines"][1:] == [{"speaker": "Host", "text": "Text."}]
+    assert not report["errors"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "and the rest of the sentence.",
+        "NEWS ANCHOR: Text.",
+        "GUEST:Text.",
+        "HOST:",
+        "**HOST:**",
+        "> A quote.",
+        "# A heading",
+        "##02 · A block without the space",
+    ],
+)
+def test_a_line_that_would_not_be_spoken_is_an_error(line):
+    show = make_show(hosts=[{"name": "Host", "voice": "v"}])
+    text = script(f"## 01 · Hello\nHOST: First.\n{line}\n[Sources: 1]\n")
+    report = core.validate_script(text, show, sources_map())
+    assert len(report["errors"]) == 1
+    assert "not be spoken" in report["errors"][0] and f"`{line}`" in report["errors"][0]
+
+
+def test_long_lines_that_would_not_be_spoken_are_quoted_by_their_start():
+    show = make_show(hosts=[{"name": "Host", "voice": "v"}])
+    text = script(f"## 01 · Hello\nHOST: First.\n{'word ' * 50}\n[Sources: 1]\n")
+    (error,) = core.validate_script(text, show, sources_map())["errors"]
+    assert "`word word" in error and len(error) < 200
+
+
+def test_rules_and_text_outside_the_blocks_are_not_errors():
+    show = make_show(hosts=[{"name": "Host", "voice": "v"}])
+    text = script(
+        "# My show\nA note.\n\n## 01 · Hello\nHOST: First.\n[Sources: 1]\n\n---\n\n"
+        "### Appendix\nNot part of the episode.\n"
+    )
+    assert not core.validate_script(text, show, sources_map())["errors"]
+
+
+def test_emphasis_and_underscores_keep_their_meaning():
+    show = make_show(hosts=[{"name": "Ana_", "voice": "v"}])
+    text = script("## 01 · Hello\nANA_: *Really?* Yes.\n**ANA_**: *Really?* Yes.\n[Sources: 1]\n")
+    _, blocks = core.parse_script(text, show["hosts"])
+    assert [line["text"] for line in blocks[0]["lines"]] == ["*Really?* Yes."] * 2
