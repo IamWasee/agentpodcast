@@ -36,6 +36,7 @@ from core import (
     OUTPUT_DIR,
     TEXT_ENCODING,
     TTS_DEFAULTS,
+    UNSPACED,
     WORDS_PER_MINUTE,
     ConfigError,
     collected_at,
@@ -89,13 +90,27 @@ def require(binary: str) -> str:
     return path
 
 
+def _replacement_pattern(source: str) -> str:
+    """The entry on word boundaries. Scripts written without spaces count as a boundary."""
+    word_char = rf"[^\W_{UNSPACED}]"
+    left = rf"(?<!{word_char})" if re.match(word_char, source[0]) else ""
+    right = rf"(?!{word_char})" if re.match(word_char, source[-1]) else ""
+    return f"{left}{re.escape(source)}{right}"
+
+
 def clean_text(text: str, replacements: dict[str, str]) -> str:
     text = text.replace("*", "").replace("_", "")
     text = text.replace("«", "").replace("»", "")
     text = text.replace("…", "...")
     text = SOURCES_RE.sub("", text)
-    for source, target in sorted(replacements.items(), key=lambda pair: len(pair[0]), reverse=True):
-        text = text.replace(source, target)
+    entries = sorted(
+        ((source, target) for source, target in replacements.items() if source),
+        key=lambda pair: len(pair[0]),
+        reverse=True,
+    )
+    if entries:
+        pattern = re.compile("|".join(_replacement_pattern(source) for source, _ in entries))
+        text = pattern.sub(lambda match: replacements[match.group(0)], text)
     return SPACE_RE.sub(" ", text).strip()
 
 
