@@ -28,5 +28,6 @@ Tips:
 - **Match the locale to the language.** A voice reads its own locale best; a mismatch is the most common source of odd pronunciation.
 - **Fix names with `audio.replacements`.** It substitutes text before synthesis (`"API": "A P I"`) for names or abbreviations a voice gets wrong.
 - **Changing a voice is cheap.** Lines are cached by text and voice, so a second render only synthesises what changed.
+- **Check the bill first.** `render --dry-run data/<edition>/script.md` shows how many characters a render would send, without calling the provider. Set `audio.price_per_million_chars` to see an estimated cost too.
 
 Problems with a provider (401, 404, a retired model, rate or pitch ignored) are covered in [`troubleshooting.md`](../skills/agent-podcast/references/troubleshooting.md).

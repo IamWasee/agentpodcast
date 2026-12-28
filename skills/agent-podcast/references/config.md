@@ -115,6 +115,7 @@ The same config, feeds, clock and episode history always give the same selection
 | `block_pause_ms` | `1000` | Silence between two blocks. |
 | `loudness` | `-16` | Integrated loudness target in LUFS. |
 | `replacements` | empty | Text substitutions applied before synthesis in one pass, longest first, for names a voice mispronounces. Entries starting or ending with a letter or digit match only on a word boundary on that side (Chinese, Japanese, Korean, Thai and other scripts written without spaces count as a boundary, and entries in them match anywhere). |
+| `price_per_million_chars` | empty | What your TTS provider charges per million characters, in any currency. Only used by `render --dry-run` to estimate the cost. Leave it empty if your model bills by token or by minute. |
 
 ### TTS providers
 

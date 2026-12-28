@@ -1633,6 +1633,65 @@ def test_second_render_reuses_cached_lines(home):
     assert core.load_ledger(home) == {"2026-11-25": 1}
 
 
+def dry_run(home, body, **audio_settings):
+    show = core.load_show(home)
+    show["audio"].update(audio_settings)
+    path = home / "data" / "2026-11-25" / "script.md"
+    path.write_text(script(body), encoding="utf-8")
+    return show, path, audio.render(home, show, path, dry_run=True)
+
+
+def test_dry_run_splits_cached_and_new_lines(home, monkeypatch, capsys):
+    monkeypatch.setattr(audio, "synthesise", Mock(side_effect=AssertionError("the provider was called")))
+    monkeypatch.setattr(audio, "run", Mock(side_effect=AssertionError("ffmpeg was called")))
+    show = core.load_show(home)
+    cache = home / "cache" / "tts"
+    for edition in ("2026-11-24", "2026-11-25"):
+        (cache / edition).mkdir(parents=True)
+    ana, bo = show["hosts"]
+    (cache / "2026-11-25" / f"{audio.segment_key('Welcome.', ana, show['audio'])}.wav").write_bytes(b"wav")
+    # An empty file is not a finished line, and the same text in another voice is another line.
+    (cache / "2026-11-25" / f"{audio.segment_key('Thanks.', bo, show['audio'])}.wav").write_bytes(b"")
+    body = "## 01 · Hello\nANA: Welcome.\nBO: Welcome.\nANA: Goodbye.\nBO: Thanks.\nANA: Goodbye.\n[Sources: 1]\n"
+    script_path = home / "data" / "2026-11-25" / "script.md"
+    script_path.write_text(script(body), encoding="utf-8")
+    before = {path: path.stat().st_mtime_ns for path in home.rglob("*")}
+
+    assert agentpodcast.main(["render", str(script_path), "--dry-run", "--home", str(home)]) == 0
+
+    out = capsys.readouterr().out
+    assert "To synthesise: 3 lines, 23 characters" in out
+    assert "Already cached: 2 lines, 16 characters" in out
+    assert "cost" not in out
+    assert {path: path.stat().st_mtime_ns for path in home.rglob("*")} == before
+
+
+def test_dry_run_counts_the_text_after_replacements_and_its_cost(home, capsys):
+    body = "## 01 · Hello\nANA: The *API*.\nBO: Yes.\n[Sources: 1]\n"
+    _, _, result = dry_run(home, body, replacements={"API": "A P I"}, price_per_million_chars=15.0)
+    assert result["new_chars"] == len("The A P I.") + len("Yes.")
+    assert result["cost"] == pytest.approx(14 * 15 / 1_000_000)
+    assert "Estimated cost: 0.0002 (at 15 per million characters)" in capsys.readouterr().out
+
+
+@needs_ffmpeg()
+def test_dry_run_agrees_with_the_render(home):
+    body = "## 01 · Hello\nANA: Welcome.\nBO: Thanks.\nANA: Welcome.\n[Sources: 1]\n"
+    show, path, before = dry_run(home, body)
+    assert (before["new_lines"], before["cached_lines"]) == (2, 1)
+    assert audio.render(home, show, path)["reused"] == before["cached_lines"]
+    after = audio.render(home, show, path, dry_run=True)
+    assert (after["new_lines"], after["cached_lines"]) == (0, 3)
+
+
+def test_price_per_million_chars_is_validated():
+    assert make_show()["audio"]["price_per_million_chars"] is None
+    assert make_show(audio={"price_per_million_chars": "15"})["audio"]["price_per_million_chars"] == 15.0
+    for wrong in (-1, "free", float("nan")):
+        with pytest.raises(core.ConfigError, match="price_per_million_chars"):
+            make_show(audio={"price_per_million_chars": wrong})
+
+
 def test_command_provider_uses_stdin_without_text_placeholder(tmp_path):
     out = tmp_path / "out.wav"
     # Copies the raw bytes, so the test sees exactly what the engine sent: UTF-8 on every OS.
