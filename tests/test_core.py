@@ -934,6 +934,13 @@ def test_extract_figures_reads_trillion_and_short_scales():
     assert ("2", "tn") in core.extract_figures("worth 2tn")
 
 
+def test_lowercase_t_is_not_trillion():
+    assert core.extract_figures("It carried 40t of steel.") == [("40", None)]
+    assert core.figure_supported("40", None, "a load of 40 tonnes")
+    assert not core.figure_supported("40", " trillion", "a 40t load")
+    assert core.extract_figures("worth $4T") == [("4", "T")]
+
+
 # --------------------------------------------------------------------------- #
 # State
 # --------------------------------------------------------------------------- #

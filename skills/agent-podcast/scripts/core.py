@@ -102,10 +102,11 @@ SPACE_RE = re.compile(r"\s+")
 INVISIBLE_RE = re.compile("[\u00ad\u200b\u2060\ufeff]")  # soft hyphens and zero-width characters
 ENTITY_RE = re.compile(r"&[a-zA-Z]+;|&#\d+;")
 WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+# Only a capital T is trillion: `40t` is usually tonnes.
 FIGURE_RE = re.compile(
     r"(?<![\w.])"
     r"(?P<num>\d{1,3}(?:[.,\s']\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
-    r"(?P<unit>\s?%|\s?(?:percent|per\s?cent|trillion|million|billion|thousand)\b|(?:tn|bn|t|b|m|k)\b)?",
+    r"(?P<unit>\s?%|\s?(?:percent|per\s?cent|trillion|million|billion|thousand)\b|(?:tn|bn|(?-i:T)|b|m|k)\b)?",
     re.I,
 )
 SENTENCE_RE = re.compile(r"(?<=[.!?:;])\s+")
@@ -113,7 +114,7 @@ SALIENT_WORD_RE = re.compile(r"[^\W_]+(?:[.,'’-][^\W_]+)*", re.UNICODE)
 POSSESSIVE_RE = re.compile(r"['’]")
 YEAR_RE = re.compile(r"^(?:19|20)\d\d$")
 NUMBER_RE = re.compile(r"^\d+(?:[.,']\d+)*$")
-SCALED_NUMBER_RE = re.compile(r"^(\d+(?:[.,]\d+)*)(tn|bn|t|b|m|k)$", re.I)
+SCALED_NUMBER_RE = re.compile(r"^(\d+(?:[.,]\d+)*)(tn|bn|(?-i:T)|b|m|k)$", re.I)
 SCALE_WORDS = {
     "thousand": "thousand",
     "million": "million",

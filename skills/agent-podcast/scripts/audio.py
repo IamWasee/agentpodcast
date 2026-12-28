@@ -36,6 +36,7 @@ from core import (
     OUTPUT_DIR,
     TEXT_ENCODING,
     TTS_DEFAULTS,
+    UNSPACED,
     WORDS_PER_MINUTE,
     ConfigError,
     collected_at,
@@ -89,12 +90,11 @@ def require(binary: str) -> str:
     return path
 
 
-_CJK_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
-
-
 def _replacement_pattern(source: str) -> str:
-    left = r"(?<!\w)" if source[0].isalnum() and not _CJK_CHAR_RE.match(source[0]) else ""
-    right = r"(?!\w)" if source[-1].isalnum() and not _CJK_CHAR_RE.match(source[-1]) else ""
+    """The entry on word boundaries. Scripts written without spaces count as a boundary."""
+    word_char = rf"[^\W_{UNSPACED}]"
+    left = rf"(?<!{word_char})" if re.match(word_char, source[0]) else ""
+    right = rf"(?!{word_char})" if re.match(word_char, source[-1]) else ""
     return f"{left}{re.escape(source)}{right}"
 
 
