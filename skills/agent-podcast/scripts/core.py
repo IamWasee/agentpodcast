@@ -161,6 +161,7 @@ SHOW_KEYS: dict[str, set[str] | None] = {
     "audio": {
         "provider", "model", "api_key_env", "base_url", "voice_settings", "command",
         "line_pause_ms", "block_pause_ms", "loudness", "replacements",
+        "price_per_million_chars",
     },
 }
 # Keys a published version accepted and a later one no longer uses, as
@@ -517,6 +518,11 @@ def validate_show(data: dict[str, Any]) -> dict[str, Any]:
         command = [str(part) for part in command]
     else:
         command = []
+    price = audio_raw.get("price_per_million_chars")
+    if price is not None:
+        price = _as_float(price, "audio.price_per_million_chars", 0.0)
+        if not math.isfinite(price) or price < 0:
+            raise ConfigError("audio.price_per_million_chars: must be 0 or more")
     if provider not in {"edge", "command"} and not base_url:
         raise ConfigError(f"audio.base_url: {provider} needs an API endpoint")
     if provider not in {"edge", "command"} and not api_key_env:
@@ -559,6 +565,7 @@ def validate_show(data: dict[str, Any]) -> dict[str, Any]:
             "block_pause_ms": _as_int(audio_raw.get("block_pause_ms"), "audio.block_pause_ms", 1000),
             "loudness": _as_float(audio_raw.get("loudness"), "audio.loudness", -16.0),
             "replacements": {str(key): str(value) for key, value in replacements.items()},
+            "price_per_million_chars": price,
         },
     }
 

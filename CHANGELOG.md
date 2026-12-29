@@ -4,6 +4,10 @@ Notable changes to Agent Podcast. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
+### Added
+
+- `render --dry-run` shows how many lines and characters a render would synthesise and how many are already cached, with an estimated cost if `audio.price_per_million_chars` is set. (#12)
+
 ### Fixed
 
 - `audio.replacements` no longer changes parts of other words (`US` inside `USB`), and one replacement no longer alters the result of another. (#68)

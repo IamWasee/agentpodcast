@@ -862,7 +862,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("script")
     render.add_argument("--home")
     render.add_argument("--out", help="output path (must end in .mp3)")
-    render.add_argument("--dry-run", action="store_true", help="list segments without synthesising")
+    render.add_argument("--dry-run", action="store_true", help="list the lines and estimate what a render would synthesise, without calling the provider")
     render.set_defaults(func=command_render)
 
     voices = subparsers.add_parser("voices", help="list Edge voices for a locale")

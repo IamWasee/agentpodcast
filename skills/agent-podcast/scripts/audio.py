@@ -571,6 +571,29 @@ def prepare_cache(home: Path, edition: str) -> Path:
     return work
 
 
+def is_cached(wav: Path) -> bool:
+    return wav.exists() and wav.stat().st_size > 0
+
+
+def count_synthesis(
+    segments: list[dict[str, Any]], show: dict[str, Any], work: Path
+) -> dict[str, int]:
+    """Lines and characters a render would send to the provider, and those it would reuse."""
+    voices = {host["name"]: host for host in show["hosts"]}
+    counts = {"new_lines": 0, "new_chars": 0, "cached_lines": 0, "cached_chars": 0}
+    done: set[str] = set()
+    for segment in segments:
+        if segment["kind"] != "line":
+            continue
+        key = segment_key(segment["text"], voices[segment["speaker"]], show["audio"])
+        # A line the script repeats is synthesised once.
+        kind = "cached" if key in done or is_cached(work / f"{key}.wav") else "new"
+        done.add(key)
+        counts[f"{kind}_lines"] += 1
+        counts[f"{kind}_chars"] += len(segment["text"])
+    return counts
+
+
 def render(
     home: Path,
     show: dict[str, Any],
@@ -608,7 +631,16 @@ def render(
             else:
                 print(f"  {segment['speaker']:<10} {segment['text'][:90]}")
         print(f"\n{len([s for s in segments if s['kind'] == 'line'])} lines, {words} words, ~{words / WORDS_PER_MINUTE:.1f} min")
-        return {"dry_run": True, "words": words, "segments": len(segments)}
+        # Only the path: prepare_cache would create it and drop the other editions' caches.
+        counts = count_synthesis(segments, show, home / CACHE_DIR / "tts" / edition)
+        print(f"To synthesise: {counts['new_lines']} lines, {counts['new_chars']} characters")
+        print(f"Already cached: {counts['cached_lines']} lines, {counts['cached_chars']} characters")
+        result = {"dry_run": True, "words": words, "segments": len(segments), **counts}
+        price = show["audio"]["price_per_million_chars"]
+        if price is not None:
+            result["cost"] = counts["new_chars"] * price / 1_000_000
+            print(f"Estimated cost: {result['cost']:.4f} (at {price:g} per million characters)")
+        return result
 
     ledger = load_ledger(home)
     number = episode_number(edition, ledger)
@@ -640,7 +672,7 @@ def render(
         if host is None:
             raise AudioError(f"no voice configured for {segment['speaker']}")
         wav = work / f"{segment_key(segment['text'], host, settings)}.wav"
-        if wav.exists() and wav.stat().st_size > 0:
+        if is_cached(wav):
             reused += 1
         else:
             print(f"  [{index:04d}] {segment['speaker']}: {segment['text'][:70]}", file=sys.stderr)
